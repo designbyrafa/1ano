@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>A Nossa Jornada</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@600&display=swap');
+
+    body, html {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background-color: #000; font-family: 'VT323', monospace;
+      overflow: hidden; touch-action: none;
+    }
+
+    #game-container {
+      position: relative; width: 100vw; height: 100vh;
+      display: flex; justify-content: center; align-items: center;
+      background: #0a0a0a;
+    }
+
+    canvas {
+      image-rendering: pixelated; image-rendering: crisp-edges;
+      box-shadow: 0 0 40px rgba(0,0,0,1);
+      border: 4px solid #1a1a1a;
+      background-color: #000;
+    }
+
+    /* --- UI DO JOGO --- */
+    #ui-layer {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none; display: flex; flex-direction: column;
+      justify-content: center; align-items: center; z-index: 10;
+    }
+
+    .hud {
+      position: absolute; top: 15px; left: 15px; color: white;
+      font-size: 20px; text-shadow: 2px 2px 0 #000; background: rgba(0,0,0,0.85);
+      padding: 10px 15px; border: 2px solid #555; border-radius: 6px;
+    }
+
+    #objective { color: #f1c40f; margin-top: 5px; font-size: 18px; }
+
+    .modal {
+      background: #1e272e; border: 4px solid #ff4757; padding: 30px;
+      text-align: center; color: white; pointer-events: auto;
+      box-shadow: 0 15px 0 rgba(0,0,0,0.8); max-width: 90%; border-radius: 12px;
+    }
+
+    .modal h1 { margin: 0 0 15px 0; color: #ff4757; font-size: 36px; text-shadow: 3px 3px 0 #2f3542; }
+    .modal p { font-size: 22px; margin-bottom: 30px; color: #dcdde1; }
+
+    /* MODAL DA FOTO (ESTILO POLAROID) */
+    #photo-modal {
+      display: none; background: transparent;
+      padding: 0; text-align: center; pointer-events: auto;
+      max-width: 85%; width: 360px; position: relative;
+    }
+
+    .polaroid-frame {
+      background: #fff;
+      padding: 15px 15px 40px 15px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.9);
+      border-radius: 2px;
+      transform: rotate(-2deg);
+    }
+
+    #found-photo {
+      width: 100%;
+      height: 250px;
+      object-fit: cover;
+      background: #222;
+      border: 1px solid #ddd;
+    }
+
+    #photo-caption {
+      font-family: 'Caveat', cursive; font-size: 28px; line-height: 1.1;
+      margin-top: 15px; color: #2c3e50; text-align: center;
+    }
+
+    /* MODAL DO TEXTO FINAL */
+    #final-message-modal {
+      display: none; background: #1a1a2e; border: 4px solid #f1c40f;
+      padding: 40px 30px; text-align: center; color: white;
+      pointer-events: auto; box-shadow: 0 20px 40px rgba(0,0,0,0.9);
+      max-width: 90%; width: 500px; border-radius: 12px;
+      max-height: 80vh; overflow-y: auto; 
+    }
+
+    #final-message-modal h1 {
+      color: #f1c40f; font-family: 'Caveat', cursive; font-size: 46px; margin-bottom: 20px;
+    }
+
+    #final-message-modal p {
+      font-size: 22px; line-height: 1.5; margin-bottom: 15px; font-family: 'VT323', monospace; color: #dcdde1; text-align: left;
+    }
+
+    .btn-photo { margin-top: 20px; }
+
+    button {
+      font-family: 'VT323', monospace; background: #ff4757; color: white;
+      border: 3px solid #fff; padding: 12px 25px; font-size: 24px;
+      cursor: pointer; box-shadow: 0 6px 0 #2f3542; border-radius: 8px;
+    }
+    button:active { transform: translateY(6px); box-shadow: 0 0 0 #2f3542; }
+
+    /* --- CONTROLES MOBILE --- */
+    #dpad {
+      position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+      width: 170px; height: 170px; z-index: 20; display: grid;
+      grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 1fr 1fr 1fr;
+      gap: 6px; pointer-events: auto;
+    }
+
+    .dpad-btn {
+      background: rgba(255, 255, 255, 0.1); border: 2px solid rgba(255, 255, 255, 0.3);
+      display: flex; justify-content: center; align-items: center; color: white;
+      font-size: 28px; user-select: none; border-radius: 12px;
+    }
+    .dpad-btn.active { background: rgba(255, 255, 255, 0.6); color: #000; }
+
+    #btn-up { grid-column: 2; grid-row: 1; }
+    #btn-left { grid-column: 1; grid-row: 2; }
+    #btn-right { grid-column: 3; grid-row: 2; }
+    #btn-down { grid-column: 2; grid-row: 3; }
+    .empty { grid-column: 2; grid-row: 2; }
+
+    @media (min-width: 800px) { #dpad { display: none; } }
+  </style>
+</head>
+<body>
+
+  <div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="ui-layer">
+      <div class="hud" id="level-hud" style="display: none;">
+        <div id="fase-nome">Fase 1</div>
+        <div id="objective">Objetivo: Ache o Baú</div>
+      </div>
+      
+      <div class="modal" id="menu-modal">
+        <h1 id="menu-title">NOSSA JORNADA</h1>
+        <p id="menu-desc">Encontre o baú, veja a nossa foto e siga para o tapete brilhante. Caminhe com calma.</p>
+        <button onclick="startGame()" id="menu-btn">INICIAR HISTÓRIA</button>
+      </div>
+
+      <!-- Modal de Foto (Polaroid) -->
+      <div id="photo-modal">
+        <div class="polaroid-frame">
+          <img id="found-photo" src="" alt="Nossa Memória" onerror="this.src='https://via.placeholder.com/400x300?text=Foto+Aqui'">
+          <p id="photo-caption">"Legenda..."</p>
+        </div>
+        <button class="btn-photo" onclick="closePhoto()">GUARDAR FOTO</button>
+      </div>
+
+      <!-- CARTA FINAL (Aparece ao zerar a Fase 12) -->
+      <div id="final-message-modal">
+        <h1>Meu Amor,</h1>
+        
+        <!-- EDIte o sEU TEXTO FINAL AQUI -->
+        <p>Chegamos ao fim deste joguinho, mas nossa história na vida real está apenas começando.</p>
+        <p>Foi incrível relembrar todas essas fases que passamos juntos. Cada sorriso, cada viagem, cada momento simples no quarto ou vendo um filme no carro...</p>
+        <p>Fiz esse joguinho com todo o carinho do mundo para te lembrar o quanto você é especial pra mim. De todos os lugares do mundo, o meu favorito é sempre onde você está.</p>
+        <p>Eu te amo muito!</p>
+        
+        <button style="margin-top: 20px;" onclick="restartGameFromFinal()">JOGAR DE NOVO</button>
+      </div>
+
+    </div>
+
+    <div id="dpad" style="display: none;">
+      <div class="dpad-btn" id="btn-up">▲</div>
+      <div class="dpad-btn" id="btn-left">◀</div>
+      <div class="empty"></div>
+      <div class="dpad-btn" id="btn-right">▶</div>
+      <div class="dpad-btn" id="btn-down">▼</div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // UI elements
+    const menuModal = document.getElementById('menu-modal');
+    const menuTitle = document.getElementById('menu-title');
+    const menuDesc = document.getElementById('menu-desc');
+    const menuBtn = document.getElementById('menu-btn');
+    const levelHud = document.getElementById('level-hud');
+    const faseNome = document.getElementById('fase-nome');
+    const objectiveText = document.getElementById('objective');
+    const photoModal = document.getElementById('photo-modal');
+    const foundPhoto = document.getElementById('found-photo');
+    const photoCaption = document.getElementById('photo-caption');
+    const finalMessageModal = document.getElementById('final-message-modal');
+    const dpad = document.getElementById('dpad');
+
+    const COLS = 12;
+    const ROWS = 16;
+    let TILE_SIZE;
+
+    function resizeCanvas() {
+      const windowRatio = window.innerWidth / window.innerHeight;
+      const gameRatio = COLS / ROWS;
+      if (windowRatio < gameRatio) {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerWidth / gameRatio;
+      } else {
+        canvas.height = window.innerHeight;
+        canvas.width = window.innerHeight * gameRatio;
+      }
+      TILE_SIZE = canvas.width / COLS;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    const keys = { up: false, down: false, left: false, right: false };
+
+    window.addEventListener('keydown', (e) => {
+      if(e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = true;
+      if(e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = true;
+      if(e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+      if(e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+    });
+    window.addEventListener('keyup', (e) => {
+      if(e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = false;
+      if(e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = false;
+      if(e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+      if(e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+    });
+
+    function setupTouch(id, key) {
+      const btn = document.getElementById(id);
+      btn.addEventListener('touchstart', (e) => { e.preventDefault(); keys[key] = true; btn.classList.add('active'); });
+      btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[key] = false; btn.classList.remove('active'); });
+      btn.addEventListener('touchcancel', (e) => { e.preventDefault(); keys[key] = false; btn.classList.remove('active'); });
+    }
+    setupTouch('btn-up', 'up');
+    setupTouch('btn-down', 'down');
+    setupTouch('btn-left', 'left');
+    setupTouch('btn-right', 'right');
+
+    // --- ESTADO DO JOGO ---
+    let currentLevelIndex = 0;
+    let isPlaying = false;
+    let loopStarted = false; 
+    let frameCount = 0;
+    let hasReadLetter = false;
+
+    // Personagem 
+    const player = {
+      x: 0, y: 0, 
+      width: 0.6, height: 0.8, 
+      speed: 1.8, 
+      direction: 'down', 
+      isMoving: false,
+    };
+
+    // --- DEFINIÇÃO DOS MAPAS E FOTOS LOCAIS ---
+    const levels = [
+      {
+        name: "Fase 1: Drive-in", theme: "asphalt", bgColor: "#2d3436",
+        caption: "Aquele cinema no carro foi perfeito, viver com você é sempre um filme de romance",
+        photoUrl: "fase1.jpg", // <--- NOME DO ARQUIVO NO GITHUB
+        map: [
+          [1,1,1,1,4,4,4,4,1,1,1,1],
+          [1,0,0,0,0,0,0,0,0,0,2,1],
+          [1,0,3,0,0,11,0,0,3,0,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,11,0,0,10,0,11,0,0,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,3,0,0,3,0,0,11,0,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,11,0,0,11,0,0,3,0,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,3,0,0,3,0,0,11,0,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,11,0,0,11,0,0,3,0,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,0,0,0,9,0,0,0,0,0,1], 
+          [1,1,1,1,1,1,1,1,1,1,1,1]
+        ]
+      },
+      {
+        name: "Fase 2: Restaurante", theme: "diner", bgColor: "#ecf0f1", 
+        caption: "viemos aqui pro aniversário da cunhada da sua irmã e foi tão bom",
+        photoUrl: "fase2.jpg", // <--- NOME DO ARQUIVO NO GITHUB
+        map: [
+          [1,1,1,1,1,1,1,1,1,1,1,1],
+          [1,0,0,10,0,6,6,6,0,2,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,5,0,0,5,0,0,5,0,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,0,0,5,0,0,5,0,0,0,1],
+          [1,0,5,0,0,0,0,0,0,5,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,0,0,5,0,0,5,0,0,0,1],
+          [1,0,5,0,0,0,0,0,0,5,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,0,0,5,0,0,5,0,0,0,1],
+          [1,0,5,0,0,0,0,0,0,5,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,0,0,0,9,0,0,0,0,0,1],
+          [1,1,1,1,1,1,1,1,1,1,1,1]
+        ]
+      },
+      {
+        name: "Fase 3: Shopping", theme: "smooth", bgColor: "#dfe6e9",
+        caption: "o shopping que mais visitamos até hoje",
+        photoUrl: "fase3.jpg", // <--- NOME DO ARQUIVO NO GITHUB
+        map: [
+          [1,1,1,1,1,2,2,1,1,1,1,1],
+          [1,8,8,0,0,0,0,0,0,8,8,1],
+          [1,8,8,0,10,0,0,0,0,8,8,1],
+          [1,1,1,0,0,0,0,0,0,1,1,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,0,0,20,20,20,20,0,0,0,1],
+          [1,8,8,0,20,20,20,20,0,8,8,1],
+          [1,8,8,0,20,20,20,20,0,8,8,1],
+          [1,8,8,0,0,0,0,0,0,8,8,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,1,1,0,0,0,0,0,0,1,1,1],
+          [1,8,8,0,0,0,0,0,0,8,8,1],
+          [1,8,8,0,0,0,0,0,0,8,8,1],
+          [1,1,1,0,0,9,0,0,0,1,1,1],
+          [1,1,1,1,1,1,1,1,1,1,1,1]
+        ]
+      },
+      {
+        name: "Fase 4: Festa Pôr do Sol", theme: "wood", bgColor: "#e17055",
+        caption: "sua meia formatura foi tão boa",
+        photoUrl: "fase4.jpg", // <--- NOME DO ARQUIVO NO GITHUB
+        map: [
+          [20,20,20,20,12,12,12,20,20,20,20,20],
+          [20,0,0,0,0,0,0,0,0,0,2,20],
+          [20,0,0,0,0,0,0,0,0,0,0,20],
+          [20,0,0,0,10,0,0,0,0,0,0,20],
+          [20,0,5,0,0,0,0,0,0,5,0,20],
+          [20,0,0,0,0,0,0,0,0,0,0,20],
+          [20,0,0,0,5,0,0,5,0,0,0,20],
+          [20,0,0,0,0,0,0,0,0,0,0,20],
+          [20,0,5,0,0,0,0,0,0,5,0,20],
+          [20,0,0,0,0,0,0,0,0,0,0,20],
+          [20,0,0,0,5,0,0,5,0,0,0,20],
+          [20,0,0,0,0,0,0,0,0,0,0,20],
+          [20,0,5,0,0,0,0,0,0,5,0,20],
+          [20,0,0,0,0,0,0,0,0,0,0,20],
+          [20,0,0,0,0,9,0,0,0,0,0,20],
+          [20,20,20,20,20,20,20,20,20,20,20,20]
+        ]
+      },
+      {
+        name: "Fase 5: Piscina", theme: "grass", bgColor: "#55efc4",
+        caption: "lembrando de quando conheci seus pais",
+        photoUrl: "fase5.jpg", // <--- NOME DO ARQUIVO NO GITHUB
+        map: [
+          [1,1,1,1,1,1,1,1,1,1,1,1],
+          [1,0,0,0,0,0,0,0,0,2,0,1],
+          [1,0,0,0,0,10,0,0,0,0,0,1],
+          [1,1,1,1,1,1,1,1,0,0,0,1], 
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,0,13,13,13,13,13,0,0,0,1],
+          [1,0,0,13,13,13,13,13,0,0,0,1],
+          [1,0,0,13,13,13,13,13,0,5,0,1],
+          [1,0,0,13,13,13,13,13,0,0,0,1],
+          [1,0,0,13,13,13,13,13,0,0,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,5,0,0,0,0,0,5,0,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,0,0,20,0,0,20,0,0,0,1],
+          [1,0,0,0,0,9,0,0,0,0,0,1],
+          [1,1,1,1,1,1,1,1,1,1,1,1]
+        ]
+      },
+      {
+        name: "Fase 6: Liberdade SP", theme: "paved", bgColor: "#95a5a6",
+        caption: "Best of luck, my regards, from his bedroom",
+        photoUrl: "fase6.jpg", // <--- NOME DO ARQUIVO NO GITHUB
+        map: [
+          [1,1,1,1,1,2,2,1,1,1,1,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,0,14,15,15,14,0,0,0,1], 
+          [1,0,0,14,0,0,14,0,0,0,1],
+          [1,21,0,0,0,0,0,0,0,21,1], 
+          [1,8,8,0,0,0,0,0,8,8,1], 
+          [1,0,0,0,10,0,0,0,0,0,1],
+          [1,21,0,0,0,0,0,0,0,21,1],
+          [1,8,8,0,0,0,0,0,8,8,1],
+          [1,0,0,0,0,0,0,0,0,0,1],
+          [1,21,0,0,0,0,0,0,0,21,1],
+          [1,8,8,0,0,0,0,0,8,8,1],
+          [1,0,0,14,15,15,14,0,0,0,1], 
+          [1,0,0,14,0,0,14,0,0,0,1],
+          [1,0,0,0,0,9,0,0,0,0,0,1],
+          [1,1,1,1,1,1,1,1,1,1,1,1]
+        ]
+      },
+      {
+        name: "Fase 7: O Parque", theme: "grass", bgColor: "#78e08f",
+        caption: "aquele mini piquenique no taguaparque, lembra?",
+        photoUrl: "fase7.jpg", // <--- NOME DO ARQUIVO NO GITHUB
+        map: [
+          [20,20,20,20,20,20,20,20,20,2,20,20],
+          [20,0,0,0,0,10,0,0,0,0,0,20],
+          [20,0,14,0,0,0,0,0,14,0,0,20], 
+          [20,0,14,0,0,0,0,0,14,0,0,20],
+          [20,0,0,0,0,0,0,0,0,0,0,20],
+          [20,0,20,0,0,7,7,0,0,20,0,20],
+          [20,0,20,0,0,7,7,0,0,20,0,20],
+          [20,0,0,0,0,0,0,0,0,0,0,20],
+          [20,0,14,0,0,0,0,0,14,0,0,20],
+          [20,0,14,0,0,0,0,0,14,0,0,20],
+          [20,0,0,0,0,0,0,0,0,0,0,20],
+          [20,0,20,0,0,0,0,0,0,20,0,20],
+          [20,0,0,0,0,0,0,0,0,0,0,20],
+          [20,0,0,0,0,0,0,0,0,0,0,20],
+          [20,0,0,0,0,9,0,0,0,0,0,20],
+          [20,20,20,20,20,20,20,20,20,20,20,20]
+        ]
+      },
+      {
+        name: "Fase 8: A Praia", theme: "sand", bgColor: "#ffeaa7",
+        caption: "ainda vou te levar na praia algum dia desses",
+        photoUrl: "fase8.jpg", // <--- NOME DO ARQUIVO NO GITHUB
+        map: [
+          [7,7,7,7,7,7,7,7,7,7,7,7], 
+          [7,7,7,7,7,7,7,7,7,7,7,7],
+          [0,0,0,0,0,0,0,0,0,0,2,0], 
+          [0,0,0,0,0,10,0,0,0,0,0,0],
+          [0,14,0,0,0,0,0,0,14,0,0,0], 
+          [0,0,0,0,0,0,0,0,0,0,0,0],
+          [0,0,0,14,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,14,0,0,0],
+          [0,0,0,0,0,0,0,0,0,0,0,0],
+          [0,14,0,0,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,14,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,14,0,0,0],
+          [0,0,0,0,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,9,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,0,0,0,0]
+        ]
+      },
+      {
+        name: "Fase 9: A Cafeteria", theme: "wood", bgColor: "#d1ccc0",
+        caption: "Aquele café gelado e nossas conversas infinitas sobre o futuro.",
+        photoUrl: "fase9.jpg", // <--- NOME DO ARQUIVO NO GITHUB
+        map: [
+          [1,1,1,1,1,1,1,1,1,1,1,1],
+          [1,0,0,0,6,6,6,6,0,0,2,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,0,0,0,10,0,0,0,0,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,5,0,0,0,0,0,5,0,0,1],
+          [1,0,0,0,0,5,0,0,0,0,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,5,0,0,0,0,0,5,0,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,0,0,0,5,0,0,0,0,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,5,0,0,0,0,0,5,0,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,0,0,0,9,0,0,0,0,0,1],
+          [1,1,1,1,1,1,1,1,1,1,1,1]
+        ]
+      },
+      {
+        name: "Fase 10: Jardim Botânico", theme: "grass", bgColor: "#55efc4",
+        caption: "No meio de tantas flores, você é a mais rara que eu já encontrei.",
+        photoUrl: "fase10.jpg", // <--- NOME DO ARQUIVO NO GITHUB
+        map: [
+          [20,20,20,20,20,20,20,20,20,2,20,20],
+          [20,0,0,0,0,0,0,0,0,0,0,20],
+          [20,0,21,21,0,0,0,21,21,0,0,20], 
+          [20,0,21,10,0,7,7,0,21,0,0,20],
+          [20,0,21,21,0,7,7,0,21,21,0,20],
+          [20,0,0,0,0,0,0,0,0,0,0,20],
+          [20,0,20,20,0,0,0,20,20,0,0,20],
+          [20,0,20,20,0,7,7,0,20,20,0,20],
+          [20,0,20,20,0,7,7,0,20,20,0,20],
+          [20,0,0,0,0,0,0,0,0,0,0,20],
+          [20,0,21,21,0,0,0,21,21,0,0,20],
+          [20,0,21,21,0,7,7,0,21,21,0,20],
+          [20,0,21,21,0,7,7,0,21,21,0,20],
+          [20,0,0,0,0,0,0,0,0,0,0,20],
+          [20,0,0,0,0,9,0,0,0,0,0,20],
+          [20,20,20,20,20,20,20,20,20,20,20,20]
+        ]
+      },
+      {
+        name: "Fase 11: Acampamento", theme: "darkgrass", bgColor: "#006266",
+        caption: "Observar as estrelas com você me faz perceber o quanto somos infinitos.",
+        photoUrl: "fase11.jpg", // <--- NOME DO ARQUIVO NO GITHUB
+        map: [
+          [20,20,20,20,20,20,20,20,20,20,20,20],
+          [20,0,0,0,0,0,0,0,0,0,2,20],
+          [20,0,0,10,0,0,0,0,0,0,0,20],
+          [20,0,0,0,0,23,23,0,0,0,0,20], 
+          [20,0,0,0,0,23,23,0,0,0,0,20],
+          [20,0,0,0,0,0,0,0,0,0,0,20],
+          [20,0,0,0,0,0,0,0,0,0,0,20],
+          [20,0,0,0,0,24,0,0,0,0,0,20], 
+          [20,0,0,0,0,0,0,0,0,0,0,20],
+          [20,0,0,0,0,0,0,0,0,0,0,20],
+          [20,0,20,20,0,0,0,20,20,0,0,20],
+          [20,0,20,20,0,0,0,20,20,0,0,20],
+          [20,0,0,0,0,0,0,0,0,0,0,20],
+          [20,0,0,0,0,0,0,0,0,0,0,20],
+          [20,0,0,0,0,9,0,0,0,0,0,20],
+          [20,20,20,20,20,20,20,20,20,20,20,20]
+        ]
+      },
+      {
+        name: "Fase 12: O Futuro", theme: "wood", bgColor: "#6c5ce7",
+        caption: "E de todos os lugares do mundo, o meu favorito é sempre ao seu lado. Te amo!",
+        photoUrl: "fase12.jpg", // <--- NOME DO ARQUIVO NO GITHUB
+        map: [
+          [1,1,1,1,1,1,1,1,1,1,1,1],
+          [1,0,0,0,0,22,22,0,0,0,2,1], 
+          [1,0,0,0,0,22,22,0,0,0,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,0,0,10,0,0,0,0,0,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,8,8,0,0,0,0,8,8,0,1], 
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,0,0,0,0,0,0,0,0,0,1],
+          [1,0,0,0,0,9,0,0,0,0,0,1],
+          [1,1,1,1,1,1,1,1,1,1,1,1]
+        ]
+      }
+    ];
+
+    let currentMap = [];
+    let solidBlocks = [];
+    let exitZone = [];
+    let chestItem = null;
+    let renderObjects = []; 
+
+    function loadLevel(index) {
+      const level = levels[index];
+      faseNome.innerText = level.name;
+      objectiveText.innerText = "Objetivo: Ache o Baú";
+      objectiveText.style.color = "#f1c40f";
+      hasReadLetter = false;
+
+      currentMap = level.map;
+      solidBlocks = [];
+      exitZone = [];
+      chestItem = null;
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const tile = currentMap[r][c];
+          
+          if (tile === 9) {
+            player.x = c * TILE_SIZE + (TILE_SIZE - (player.width * TILE_SIZE)) / 2;
+            player.y = r * TILE_SIZE + (TILE_SIZE - (player.height * TILE_SIZE)) / 2;
+            currentMap[r][c] = 0;
+            player.direction = 'up'; 
+          }
+          else if (tile === 10) {
+            chestItem = { c: c, r: r, isOpen: false };
+            solidBlocks.push({ c: c, r: r }); 
+          }
+          else if (tile !== 0 && tile !== 2 && tile !== 9 && tile !== 15) {
+            solidBlocks.push({ c: c, r: r });
+          }
+          else if (tile === 2) {
+            exitZone.push({ c: c, r: r });
+          }
+        }
+      }
+    }
+
+    function checkCollision(nextX, nextY) {
+      const pW = player.width * TILE_SIZE;
+      const pH = player.height * TILE_SIZE;
+      const hitboxY = nextY + pH * 0.7; 
+      const hitboxH = pH * 0.3;
+
+      for (let block of solidBlocks) {
+        const bX = block.c * TILE_SIZE;
+        const bY = block.r * TILE_SIZE;
+        const bW = TILE_SIZE;
+        const bH = TILE_SIZE;
+
+        if (nextX < bX + bW && nextX + pW > bX &&
+            hitboxY < bY + bH && hitboxY + hitboxH > bY) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function checkInteractions() {
+      const pCenterX = player.x + (player.width * TILE_SIZE)/2;
+      const pCenterY = player.y + (player.height * TILE_SIZE)/2;
+
+      for(let exit of exitZone) {
+        const eX = exit.c * TILE_SIZE;
+        const eY = exit.r * TILE_SIZE;
+        if (pCenterX > eX && pCenterX < eX + TILE_SIZE &&
+            pCenterY > eY && pCenterY < eY + TILE_SIZE) {
+          
+          if (hasReadLetter) {
+            levelComplete();
+          } else {
+            objectiveText.innerText = "VEJA A FOTO ANTES!";
+            objectiveText.style.color = "#ff4757";
+          }
+        }
+      }
+
+      if (chestItem && !chestItem.isOpen) {
+        const cX = chestItem.c * TILE_SIZE + TILE_SIZE/2;
+        const cY = chestItem.r * TILE_SIZE + TILE_SIZE/2;
+        const dist = Math.hypot(pCenterX - cX, pCenterY - cY);
+        
+        if (dist < TILE_SIZE * 1.5) { 
+          openChest();
+        }
+      }
+    }
+
+    function update() {
+      if (!isPlaying) return;
+      frameCount++;
+
+      let nextX = player.x;
+      let nextY = player.y;
+      player.isMoving = false;
+      
+      const speed = player.speed * (TILE_SIZE / 40); 
+
+      if (keys.up) { nextY -= speed; player.direction = 'up'; player.isMoving = true; }
+      else if (keys.down) { nextY += speed; player.direction = 'down'; player.isMoving = true; }
+      else if (keys.left) { nextX -= speed; player.direction = 'left'; player.isMoving = true; }
+      else if (keys.right) { nextX += speed; player.direction = 'right'; player.isMoving = true; }
+
+      if (nextX !== player.x && !checkCollision(nextX, player.y)) player.x = nextX;
+      if (nextY !== player.y && !checkCollision(player.x, nextY)) player.y = nextY;
+
+      player.x = Math.max(0, Math.min(canvas.width - player.width * TILE_SIZE, player.x));
+      player.y = Math.max(0, Math.min(canvas.height - player.height * TILE_SIZE, player.y));
+
+      checkInteractions();
+    }
+
+
+    function drawFloor(theme, bgColor) {
+      ctx.fillStyle = bgColor;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (theme === "diner") { 
+        ctx.fillStyle = "rgba(0,0,0,0.06)";
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            if ((r + c) % 2 === 0) ctx.fillRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+          }
+        }
+      } 
+      else if (theme === "asphalt" || theme === "paved") { 
+        ctx.fillStyle = "rgba(255,255,255,0.03)";
+        for(let i=0; i<100; i++) {
+          ctx.fillRect(Math.random()*canvas.width, Math.random()*canvas.height, 4, 4);
+        }
+      }
+      else if (theme === "grass" || theme === "darkgrass") { 
+        ctx.fillStyle = "rgba(0,0,0,0.1)";
+        for(let i=0; i<150; i++) {
+          ctx.fillRect(Math.random()*canvas.width, Math.random()*canvas.height, 6, 2);
+        }
+      }
+      else if (theme === "sand") { 
+        ctx.fillStyle = "rgba(211, 84, 0, 0.1)";
+        for(let i=0; i<100; i++) {
+          ctx.fillRect(Math.random()*canvas.width, Math.random()*canvas.height, 3, 3);
+        }
+      }
+      else if (theme === "wood") { 
+        ctx.fillStyle = "rgba(0,0,0,0.1)";
+        for (let r = 0; r < ROWS; r++) {
+          ctx.fillRect(0, r * TILE_SIZE + TILE_SIZE/2, canvas.width, 2);
+        }
+      }
+    }
+
+    function drawPixelPlayer(ctx) {
+      const pX = player.x;
+      const pY = player.y;
+      const pW = player.width * TILE_SIZE;
+      const pH = player.height * TILE_SIZE;
+      const pxS = pW / 8; 
+
+      ctx.fillStyle = "rgba(0,0,0,0.4)";
+      ctx.fillRect(pX + pxS, pY + pH - pxS, pxS*6, pxS*2);
+
+      let animOffset = 0;
+      if (player.isMoving) {
+        animOffset = (Math.floor(frameCount / 15) % 2 === 0) ? pxS : -pxS;
+      }
+
+      const skin = "#feca57";
+      const shirt = "#0984e3";
+      const pants = "#2d3436";
+      const hair = "#4a2a11";
+
+      if (player.direction === 'down') {
+        ctx.fillStyle = "#000"; ctx.fillRect(pX + pxS*1.5, pY - pxS*0.5, pxS*5, pxS*4); 
+        ctx.fillStyle = hair; ctx.fillRect(pX + pxS*2, pY, pxS*4, pxS*2);
+        ctx.fillStyle = skin; ctx.fillRect(pX + pxS*2, pY + pxS*2, pxS*4, pxS*3);
+        
+        ctx.fillStyle = "#000";
+        ctx.fillRect(pX + pxS*3, pY + pxS*3, pxS, pxS);
+        ctx.fillRect(pX + pxS*5, pY + pxS*3, pxS, pxS);
+
+        ctx.fillStyle = "#000"; ctx.fillRect(pX + pxS*1.5, pY + pxS*4.5, pxS*5, pxS*4); 
+        ctx.fillStyle = shirt; ctx.fillRect(pX + pxS*2, pY + pxS*5, pxS*4, pxS*3);
+        ctx.fillStyle = "#74b9ff"; ctx.fillRect(pX + pxS*3, pY + pxS*5, pxS*2, pxS*2); 
+
+        ctx.fillStyle = skin;
+        ctx.fillRect(pX + pxS, pY + pxS*5 + animOffset, pxS, pxS*2);
+        ctx.fillRect(pX + pxS*6, pY + pxS*5 - animOffset, pxS, pxS*2);
+
+        ctx.fillStyle = pants;
+        ctx.fillRect(pX + pxS*2, pY + pxS*8 - animOffset, pxS*1.5, pxS*2);
+        ctx.fillRect(pX + pxS*4.5, pY + pxS*8 + animOffset, pxS*1.5, pxS*2);
+      } 
+      else if (player.direction === 'up') {
+        ctx.fillStyle = "#000"; ctx.fillRect(pX + pxS*1.5, pY - pxS*0.5, pxS*5, pxS*4); 
+        ctx.fillStyle = hair; ctx.fillRect(pX + pxS*2, pY, pxS*4, pxS*4);
+        
+        ctx.fillStyle = "#000"; ctx.fillRect(pX + pxS*1.5, pY + pxS*4.5, pxS*5, pxS*4); 
+        ctx.fillStyle = shirt; ctx.fillRect(pX + pxS*2, pY + pxS*5, pxS*4, pxS*3);
+        
+        ctx.fillStyle = skin;
+        ctx.fillRect(pX + pxS, pY + pxS*5 - animOffset, pxS, pxS*2);
+        ctx.fillRect(pX + pxS*6, pY + pxS*5 + animOffset, pxS, pxS*2);
+
+        ctx.fillStyle = pants;
+        ctx.fillRect(pX + pxS*2, pY + pxS*8 + animOffset, pxS*1.5, pxS*2);
+        ctx.fillRect(pX + pxS*4.5, pY + pxS*8 - animOffset, pxS*1.5, pxS*2);
+      }
+      else {
+        const dir = (player.direction === 'right') ? 1 : -1;
+        const offX = (dir === 1) ? pxS : 0;
+        
+        ctx.fillStyle = "#000"; ctx.fillRect(pX + pxS*2.5 + offX*dir, pY - pxS*0.5, pxS*4, pxS*4); 
+        ctx.fillStyle = hair; ctx.fillRect(pX + pxS*3 + offX*dir, pY, pxS*3, pxS*2);
+        ctx.fillStyle = skin; ctx.fillRect(pX + pxS*3, pY + pxS*2, pxS*3, pxS*3);
+        
+        ctx.fillStyle = "#000"; ctx.fillRect(pX + pxS*4 + pxS*dir, pY + pxS*3, pxS, pxS); 
+
+        ctx.fillStyle = "#000"; ctx.fillRect(pX + pxS*2.5, pY + pxS*4.5, pxS*4, pxS*4); 
+        ctx.fillStyle = shirt; ctx.fillRect(pX + pxS*3, pY + pxS*5, pxS*3, pxS*3);
+
+        ctx.fillStyle = skin;
+        ctx.fillRect(pX + pxS*3 + pxS, pY + pxS*5, pxS, pxS*2 + animOffset);
+
+        ctx.fillStyle = pants;
+        ctx.fillRect(pX + pxS*3, pY + pxS*8, pxS, pxS*2 - animOffset);
+        ctx.fillRect(pX + pxS*5, pY + pxS*8, pxS, pxS*2 + animOffset);
+      }
+    }
+
+    function drawEntity(ctx, tile, x, y, ts) {
+      if (tile === 1) { 
+        ctx.fillStyle = "#000"; ctx.fillRect(x, y, ts, ts); 
+        ctx.fillStyle = "#2d3436"; ctx.fillRect(x+2, y+2, ts-4, ts-4);
+        ctx.fillStyle = "#636e72"; ctx.fillRect(x+2, y+2, ts-4, ts/3); 
+      } 
+      else if (tile === 2) { 
+        ctx.fillStyle = (hasReadLetter) ? "#f1c40f" : "#7f8c8d"; 
+        ctx.fillRect(x + ts/4, y + ts/4, ts/2, ts/2);
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.strokeRect(x + ts/4, y + ts/4, ts/2, ts/2);
+        if (hasReadLetter && Math.floor(frameCount / 15) % 2 === 0) {
+          ctx.fillStyle = "#fff"; ctx.fillRect(x + ts/3, y + ts/3, ts/3, ts/3);
+        }
+      }
+      else if (tile === 3 || tile === 11) { 
+        const color = (tile === 11) ? "#e84118" : "#00a8ff";
+        const topColor = (tile === 11) ? "#c23616" : "#0097e6";
+        const px = ts/10;
+        ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(x+px, y+px*2, ts-px*2, ts+px*2);
+        ctx.fillStyle = "#111"; ctx.fillRect(x+px*1.5, y+px*0.5, ts-px*3, ts+px);
+        ctx.fillStyle = color; ctx.fillRect(x+px*2, y+px, ts-px*4, ts);
+        ctx.fillStyle = topColor; ctx.fillRect(x+px*3, y+px*4, ts-px*6, px*4);
+        ctx.fillStyle = "#2f3640"; ctx.fillRect(x+px*3, y+px*3, ts-px*6, px); ctx.fillRect(x+px*3, y+px*8, ts-px*6, px);
+        ctx.fillStyle = "#fbc531"; ctx.fillRect(x+px*2, y+px, px*2, px); ctx.fillRect(x+ts-px*4, y+px, px*2, px);
+        ctx.fillStyle = "#e84118"; ctx.fillRect(x+px*2, y+ts, px*2, px); ctx.fillRect(x+ts-px*4, y+ts, px*2, px);
+      }
+      else if (tile === 4) { 
+        ctx.fillStyle = "#7f8fa6"; ctx.fillRect(x, y, ts, ts);
+        ctx.fillStyle = "#f5f6fa"; ctx.fillRect(x+4, y+4, ts-8, ts-8);
+        if (Math.floor(frameCount / 30) % 2 === 0) {
+          ctx.fillStyle = "rgba(0, 168, 255, 0.1)"; ctx.fillRect(x+4, y+4, ts-8, ts-8);
+        }
+      }
+      else if (tile === 5) { 
+        ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(x+ts/4+4, y+ts/4+4, ts/2, ts/2);
+        ctx.fillStyle = "#000"; ctx.fillRect(x + ts/4 - 2, y + ts/4 - 2, ts/2 + 4, ts/2 + 4);
+        ctx.fillStyle = "#8c7ae6"; ctx.fillRect(x + ts/4, y + ts/4, ts/2, ts/2);
+        ctx.fillStyle = "#fff"; ctx.fillRect(x + ts/3, y + ts/2, 6, 6); ctx.fillRect(x + ts - ts/3 - 6, y + ts/2, 6, 6);
+      }
+      else if (tile === 6) { 
+        ctx.fillStyle = "#000"; ctx.fillRect(x, y, ts, ts);
+        ctx.fillStyle = "#e1b12c"; ctx.fillRect(x+2, y+2, ts-4, ts-4);
+        ctx.fillStyle = "#fbc531"; ctx.fillRect(x+2, y+2, ts-4, ts-10);
+      }
+      else if (tile === 7 || tile === 13) { 
+        ctx.fillStyle = "#0097e6"; ctx.fillRect(x, y, ts, ts);
+        ctx.fillStyle = "#00a8ff";
+        const wAnim = (Math.floor(frameCount/25)%2)*4;
+        ctx.fillRect(x + ts/4 + wAnim, y + ts/4, ts/2, 4);
+        ctx.fillRect(x + ts/4, y + ts/2 + wAnim, ts/2, 4);
+      }
+      else if (tile === 8) { 
+        ctx.fillStyle = "#000"; ctx.fillRect(x, y, ts, ts);
+        ctx.fillStyle = "#7f8fa6"; ctx.fillRect(x+2, y+2, ts-4, ts-4);
+        ctx.fillStyle = "#00a8ff"; ctx.fillRect(x + 6, y + 6, ts - 12, ts - 16);
+      }
+      else if (tile === 10) { 
+        const isOpen = chestItem.isOpen;
+        const px = ts/8;
+        ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(x+px, y+px*4, ts-px*2, px*4); 
+        ctx.fillStyle = "#000"; ctx.fillRect(x+px*0.5, y+px*1.5, ts-px, px*6);
+        if (!isOpen) {
+          ctx.fillStyle = "#c23616"; ctx.fillRect(x+px, y+px*3, ts-px*2, px*4); 
+          ctx.fillStyle = "#e84118"; ctx.fillRect(x+px, y+px*2, ts-px*2, px*2); 
+          ctx.fillStyle = "#fbc531"; ctx.fillRect(x+px*3.5, y+px*3.5, px, px); 
+        } else {
+          ctx.fillStyle = "#c23616"; ctx.fillRect(x+px, y+px*4, ts-px*2, px*3);
+          ctx.fillStyle = "#e84118"; ctx.fillRect(x+px, y, ts-px*2, px*2); 
+          ctx.fillStyle = "#f1c40f"; ctx.fillRect(x+px*3, y+px, px*2, px*2); 
+        }
+      }
+      else if (tile === 12) { 
+        ctx.fillStyle = "#000"; ctx.fillRect(x+ts/4-2, y+ts/4-2, ts/2+4, ts/2+4);
+        ctx.fillStyle = "#e1b12c"; ctx.fillRect(x+ts/4, y+ts/4, ts/2, ts/2);
+        ctx.fillStyle = (Math.floor(frameCount/10)%2===0) ? "#fbc531" : "#e84118";
+        ctx.fillRect(x+ts/3, y+ts/3, ts/3, ts/3);
+      }
+      else if (tile === 14) { 
+        ctx.fillStyle = "rgba(0,0,0,0.4)"; ctx.fillRect(x+ts/4, y+ts-10, ts/2, 10);
+        ctx.fillStyle = "#000"; ctx.fillRect(x+ts/3-2, y, ts/3+4, ts);
+        ctx.fillStyle = "#c23616"; ctx.fillRect(x+ts/3, y, ts/3, ts);
+      }
+      else if (tile === 15) { 
+        ctx.fillStyle = "#000"; ctx.fillRect(x, y+ts/4-2, ts, ts/2+4);
+        ctx.fillStyle = "#e84118"; ctx.fillRect(x, y+ts/4, ts, ts/2);
+      }
+      else if (tile === 20 || tile === 21) { 
+        const c1 = (tile===21) ? "#fd79a8" : "#4cd137";
+        const c2 = (tile===21) ? "#e84393" : "#44bd32";
+        ctx.fillStyle = "#000"; ctx.fillRect(x+ts/2-6, y+ts/2, 12, ts/2);
+        ctx.fillStyle = "#596275"; ctx.fillRect(x+ts/2-4, y+ts/2, 8, ts/2);
+        ctx.fillStyle = "#000"; ctx.fillRect(x+2, y-6, ts-4, ts-2);
+        ctx.fillStyle = c2; ctx.fillRect(x+4, y-4, ts-8, ts-6);
+        ctx.fillStyle = c1; ctx.fillRect(x+4, y-4, ts-8, ts/2);
+      }
+      else if (tile === 22) { 
+        ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(x+2, y+6, ts-4, ts);
+        ctx.fillStyle = "#000"; ctx.fillRect(x, y, ts, ts);
+        ctx.fillStyle = "#8b4513"; ctx.fillRect(x+2, y+2, ts-4, ts-4);
+        ctx.fillStyle = "#f5f6fa"; ctx.fillRect(x+2, y+12, ts-4, ts-14); 
+        ctx.fillStyle = "#e84118"; ctx.fillRect(x+4, y+4, 10, 6); 
+        ctx.fillStyle = "#00a8ff"; ctx.fillRect(x+ts-14, y+4, 10, 6); 
+      }
+      else if (tile === 23) { 
+        ctx.fillStyle = "#000"; ctx.beginPath(); ctx.moveTo(x+ts/2, y); ctx.lineTo(x+ts, y+ts); ctx.lineTo(x, y+ts); ctx.fill();
+        ctx.fillStyle = "#e1b12c"; ctx.beginPath(); ctx.moveTo(x+ts/2, y+2); ctx.lineTo(x+ts-2, y+ts-2); ctx.lineTo(x+2, y+ts-2); ctx.fill();
+        ctx.fillStyle = "#2f3640"; ctx.beginPath(); ctx.moveTo(x+ts/2, y+ts/2); ctx.lineTo(x+ts/2+8, y+ts-2); ctx.lineTo(x+ts/2-8, y+ts-2); ctx.fill(); 
+      }
+      else if (tile === 24) { 
+        ctx.fillStyle = "#596275"; ctx.fillRect(x+ts/4, y+ts/2, ts/2, ts/4); 
+        const fire = (Math.floor(frameCount/8)%2===0) ? "#fbc531" : "#e84118";
+        ctx.fillStyle = fire; ctx.fillRect(x+ts/3, y+ts/4, ts/3, ts/3);
+      }
+    }
+
+    function draw() {
+      if (!isPlaying && frameCount > 0) return; 
+      
+      const level = levels[currentLevelIndex];
+      drawFloor(level.theme, level.bgColor);
+
+      renderObjects = [];
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const tile = currentMap[r][c];
+          if (tile !== 0) {
+            let sortY = r * TILE_SIZE + TILE_SIZE; 
+            if(tile === 15) sortY = 99999; 
+            
+            renderObjects.push({ type: 'tile', id: tile, c: c, r: r, sortY: sortY });
+          }
+        }
+      }
+
+      renderObjects.push({
+        type: 'player',
+        sortY: player.y + player.height * TILE_SIZE 
+      });
+
+      renderObjects.sort((a, b) => a.sortY - b.sortY);
+
+      for (let obj of renderObjects) {
+        if (obj.type === 'tile') {
+          drawEntity(ctx, obj.id, obj.c * TILE_SIZE, obj.r * TILE_SIZE, TILE_SIZE);
+        } else if (obj.type === 'player') {
+          drawPixelPlayer(ctx);
+        }
+      }
+    }
+
+    function gameLoop() {
+      update();
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // --- SISTEMA DE FOTOS E FLUXO DE TELAS ---
+    function openChest() {
+      chestItem.isOpen = true;
+      isPlaying = false; 
+      keys.up = keys.down = keys.left = keys.right = false; 
+
+      const currentLevel = levels[currentLevelIndex];
+      photoCaption.innerText = currentLevel.caption;
+      
+      // Adicionando um timestamp pra forçar o recarregamento (evita cache no github pages as vezes)
+      foundPhoto.src = currentLevel.photoUrl + "?t=" + new Date().getTime();
+      
+      photoModal.style.display = 'block';
+      if(dpad) dpad.style.display = 'none'; 
+    }
+
+    function closePhoto() {
+      photoModal.style.display = 'none';
+      hasReadLetter = true;
+      isPlaying = true; 
+      
+      objectiveText.innerText = "Objetivo: Siga p/ Saída";
+      objectiveText.style.color = "#2ecc71"; 
+
+      if('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+        dpad.style.display = 'grid';
+      }
+    }
+
+    function startGame() {
+      menuModal.style.display = 'none';
+      levelHud.style.display = 'block';
+      
+      if('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+        dpad.style.display = 'grid';
+      }
+
+      loadLevel(currentLevelIndex);
+      
+      if (!loopStarted) {
+        loopStarted = true;
+        gameLoop();
+      }
+      isPlaying = true;
+    }
+
+    function levelComplete() {
+      isPlaying = false;
+      currentLevelIndex++;
+      keys.up = keys.down = keys.left = keys.right = false;
+      
+      if (currentLevelIndex >= levels.length) {
+        // ZEROU O JOGO - MOSTRA A CARTA FINAL
+        finalMessageModal.style.display = 'block';
+        levelHud.style.display = 'none';
+        dpad.style.display = 'none';
+        currentLevelIndex = 0; 
+      } else {
+        // FASE NORMAL
+        menuModal.style.display = 'block';
+        dpad.style.display = 'none'; 
+        menuTitle.innerText = "MEMÓRIA GUARDADA!";
+        menuDesc.innerText = "Caminhando para o próximo momento...";
+        menuBtn.innerText = "CONTINUAR";
+      }
+    }
+
+    function restartGameFromFinal() {
+      finalMessageModal.style.display = 'none';
+      menuModal.style.display = 'block';
+      menuTitle.innerText = "NOSSA JORNADA";
+      menuTitle.style.color = "#ff4757";
+      menuDesc.innerText = "Gostaria de viver todas essas memórias mais uma vez?";
+      menuBtn.innerText = "RECOMEÇAR TUDO";
+    }
+
+    resizeCanvas();
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0,0, canvas.width, canvas.height);
+
+  </script>
+</body>
+</html>
+
